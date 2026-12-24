@@ -141,7 +141,7 @@ textarea{min-height:70px;resize:vertical}
 .lrow{display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid var(--line);background:#fff}
 .lrow:last-child{border-bottom:0}
 .lrow .ic{width:42px;height:42px;border-radius:11px;background:var(--gold-soft);display:grid;place-items:center;flex:0 0 auto;overflow:hidden}
-.lrow .ic img{width:100%;height:100%;object-fit:cover}
+.lrow .ic img,.ic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .lrow .ic svg{width:22px;height:22px;color:var(--gold)}
 .lrow .m{flex:1;min-width:0}
 .lrow .m b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -839,8 +839,9 @@ function openProduct(id) {
         <div style="flex:1;font-size:13px;line-height:1.7">
           <b style="font-size:15px">${esc(p.name)}${p.color ? ' · ' + esc(p.color) : ''}</b><br>
           ${p.code ? 'كود: ' + esc(p.code) + '<br>' : ''}
-          بيع: <b>${money(p.price)}</b> · تكلفة: ${money(p.cost)}<br>
-          هامش القطعة: <b style="color:var(--ok)">${money(num(p.price) - num(p.cost))}</b>
+          ${num(p.cost)
+            ? `بيع: <b>${money(p.price)}</b> · تكلفة: ${money(p.cost)}<br>هامش القطعة: <b style="color:var(--ok)">${money(num(p.price) - num(p.cost))}</b>`
+            : `بيع: <b>${money(p.price)}</b><br>التكلفة: <b style="color:var(--warn)">مش محددة</b><br><small style="color:var(--muted)">اكتبها من «تعديل المنتج» عشان الهامش يتحسب</small>`}
         </div>
       </div>
     </div>
@@ -1023,6 +1024,7 @@ function viewReports() {
   </div>
 
   <div class="note" style="margin:-4px 0 14px">هامش الربح = سعر البيع − تكلفة المنتج، قبل الشحن والإعلانات والعمولة. مش صافي ربح.</div>
+  ${db.products.some(p => !num(p.cost)) ? `<div class="alert" style="margin:-4px 0 14px">في منتجات من غير سعر تكلفة، فهامش الربح محسوب ناقص. اكتب التكلفة من صفحة المنتج.</div>` : ''}
 
   <div class="sec"><div class="sec-h"><h3>المبيعات يوم بيوم</h3></div>
     <div class="card"><div class="chart">
@@ -1113,6 +1115,8 @@ function viewSettings() {
 
   <div class="sec"><div class="sec-h"><h3>أدوات</h3></div>
     <div class="card">
+      <button class="btn ghost block" data-a="loadCatalog">تحميل منتجات يافا (موديل H و A)</button>
+      <div style="height:8px"></div>
       <button class="btn ghost block" data-a="demo">تحميل بيانات تجريبية</button>
       <div style="height:8px"></div>
       <button class="btn ghost block" data-a="wipe" style="color:var(--bad)">مسح كل البيانات</button>
@@ -1196,6 +1200,54 @@ function exportMovesCSV() {
     rows.push([fmtDateTime(m.ts), p ? p.name + (p.color ? ' ' + p.color : '') : '—', m.size, m.qty, m.note || '']);
   });
   download('yafa-movements-' + stamp() + '.csv', toCSV(rows), 'text/csv;charset=utf-8');
+}
+
+/* ================= CATALOG (موديل H) ================= */
+/* كتالوج جاهز بيتحمّل أول مرة على جهاز جديد، أو من الإعدادات ← تحميل منتجات يافا */
+const CATALOG = {
+  v: 1,
+  sizes: [41, 42, 43, 44, 45],
+  openingQty: 1,
+  items: [
+    { name: 'موديل H', code: 'H', color: 'بني',   price: 1100, photo: 'p-h-brown.jpg' },
+    { name: 'موديل H', code: 'H', color: 'هافان', price: 1100, photo: 'p-h-havana.jpg' },
+    { name: 'موديل H', code: 'H', color: 'أسود',  price: 1100, photo: 'p-h-black.jpg' },
+    { name: 'موديل A', code: 'A', color: 'أسود',  price: 1100, photo: 'p-a-black.jpg' },
+    { name: 'موديل A', code: 'A', color: 'جملي',  price: 1100, photo: 'p-a-tan.jpg' },
+    { name: 'موديل A', code: 'A', color: 'بني',   price: 1100, photo: 'p-a-brown.jpg' }
+  ]
+};
+function loadCatalog(silent) {
+  let added = 0, pieces = 0;
+  CATALOG.items.forEach(it => {
+    const exists = db.products.some(p => p.code === it.code && p.color === it.color);
+    if (exists) return;
+    const stock = {};
+    CATALOG.sizes.forEach(sz => { stock[String(sz)] = CATALOG.openingQty; });
+    const pid = uid();
+    db.products.push({
+      id: pid, name: it.name, code: it.code, color: it.color, brand: db.s.brand,
+      cost: 0, price: num(it.price), photo: it.photo,
+      sizes: CATALOG.sizes.slice(), stock: stock, active: true, created: Date.now()
+    });
+    CATALOG.sizes.forEach(sz => {
+      db.moves.push({
+        id: uid(), ts: Date.now(), pid: pid, size: sz, qty: CATALOG.openingQty,
+        type: 'in', note: 'رصيد افتتاحي'
+      });
+      pieces += CATALOG.openingQty;
+    });
+    added++;
+  });
+  db.s.catalogDone = 1;
+  save();
+  if (!silent) {
+    alert(added
+      ? 'تم تحميل ' + added + ' منتج و' + pieces + ' قطعة رصيد افتتاحي.'
+      : 'المنتجات موجودة بالفعل.');
+    render();
+  }
+  return added;
 }
 
 /* ================= DEMO ================= */
@@ -1312,6 +1364,7 @@ function act(name, el) {
     case 'csvStock': exportStockCSV(); break;
     case 'csvCust': exportCustCSV(); break;
     case 'csvMoves': exportMovesCSV(); break;
+    case 'loadCatalog': loadCatalog(false); break;
     case 'demo': loadDemo(); break;
     case 'wipe': wipeAll(); break;
     case 'install': doInstall(); break;
@@ -1408,7 +1461,7 @@ function saveSettings() {
 function wipeAll() {
   if (!confirm('هيتم مسح كل المنتجات والأوردرات والعملاء من على الجهاز. متأكد؟')) return;
   if (!confirm('آخر تحذير: مفيش رجوع بعد كده إلا من نسخة احتياطية. نكمل؟')) return;
-  db = blankDB(); save(); S.tab = 'home'; render();
+  db = blankDB(); db.s.catalogDone = 1; save(); S.tab = 'home'; render();
 }
 function doInstall() {
   if (deferredPrompt) {
@@ -1488,6 +1541,7 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
 }
+if (!db.products.length && !db.s.catalogDone) loadCatalog(true);
 render();
 
 </script>

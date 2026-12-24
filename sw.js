@@ -1,5 +1,7 @@
-const CACHE = 'yafa-erp-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'yafa-erp-v3';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
+  './p-h-brown.jpg', './p-h-havana.jpg', './p-h-black.jpg',
+  './p-a-black.jpg', './p-a-tan.jpg', './p-a-brown.jpg'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
