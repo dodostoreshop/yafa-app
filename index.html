@@ -61,6 +61,7 @@ h1,h2,h3,h4{margin:0;font-weight:700}
 
 /* ===== layout ===== */
 .wrap{padding:12px 12px 100px;max-width:640px;margin:0 auto}
+.wrap.with-fab{padding-bottom:170px}
 .sec{margin-bottom:16px}
 .sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
 .sec-h h3{font-size:14.5px}
@@ -338,8 +339,8 @@ function daysAgo(n) { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.get
 /* ---------------- storage ---------------- */
 function blankDB() {
   return {
-    v: 1,
-    s: { biz: 'يافا', brand: 'YAFA', cur: 'ج.م', ship: 70, low: 2, sizes: [40,41,42,43,44,45] },
+    v: 2,
+    s: { biz: 'يافا', brand: 'YAFA', cur: 'ج.م', ship: 70, low: 1, sizes: [40,41,42,43,44,45] },
     products: [], moves: [], orders: [], custs: [], seq: 1000, installed: 0
   };
 }
@@ -354,6 +355,7 @@ function load() {
     db = Object.assign(blankDB(), d);
     db.s = Object.assign(blankDB().s, d.s || {});
     ['products','moves','orders','custs'].forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
+    if (num(db.v) < 2) { db.s.low = 1; db.v = 2; }
   } catch (e) { db = blankDB(); }
 }
 function save() {
@@ -418,7 +420,7 @@ function lowStockList() {
   db.products.forEach(p => {
     sizeList(p).forEach(sz => {
       const q = num((p.stock || {})[String(sz)]);
-      if (q <= num(db.s.low)) out.push({ p, size: sz, qty: q });
+      if (q < num(db.s.low)) out.push({ p, size: sz, qty: q });
     });
   });
   return out;
@@ -469,7 +471,8 @@ function render() {
     home: viewHome, orders: viewOrders, stock: viewStock,
     reports: viewReports, settings: viewSettings
   }[S.tab] || viewHome;
-  document.getElementById('app').innerHTML = topbar() + `<div class="wrap">${v()}</div>` + nav();
+  const hasFab = S.tab === 'stock' || S.tab === 'orders';
+  document.getElementById('app').innerHTML = topbar() + `<div class="wrap${hasFab ? ' with-fab' : ''}">${v()}</div>` + nav();
   window.scrollTo(0, 0);
 }
 function go(tab) { S.tab = tab; closeSheet(); render(); }
@@ -516,7 +519,7 @@ function viewHome() {
     <div class="kpis">
       <div class="kpi gold"><div class="lbl">مبيعات النهارده</div><div class="val mono">${money(todaysSales)}</div><div class="sub">${todays.length} أوردر متسلّم</div></div>
       <div class="kpi"><div class="lbl">أوردرات مفتوحة</div><div class="val mono">${open.length}</div><div class="sub">${money(open.reduce((a, o) => a + orderTotal(o), 0))} متوقع</div></div>
-      <div class="kpi ${low.length ? 'warn' : ''}"><div class="lbl">${IC.warn} مخزون قليل</div><div class="val mono">${low.length}</div><div class="sub">مقاس تحت ${num(db.s.low) + 1} قطع</div></div>
+      <div class="kpi ${low.length ? 'warn' : ''}"><div class="lbl">${IC.warn} مخزون قليل</div><div class="val mono">${low.length}</div><div class="sub">مقاس أقل من ${num(db.s.low)} قطعة</div></div>
       <div class="kpi"><div class="lbl">مبيعات الشهر</div><div class="val mono">${money(monthSales)}</div><div class="sub">${pieces} قطعة في المخزن</div></div>
     </div>
   </div>
@@ -800,7 +803,7 @@ function viewStock() {
   return `
   <div class="kpis" style="margin-bottom:12px">
     <div class="kpi"><div class="lbl">منتجات</div><div class="val mono">${db.products.length}</div><div class="sub">${list.filter(p => p.active !== false).length} متاح للبيع</div></div>
-    <div class="kpi ${low.length ? 'warn' : ''}"><div class="lbl">${IC.warn} محتاج تطلب</div><div class="val mono">${low.length}</div><div class="sub">مقاس/لون تحت ${num(db.s.low) + 1}</div></div>
+    <div class="kpi ${low.length ? 'warn' : ''}"><div class="lbl">${IC.warn} محتاج تطلب</div><div class="val mono">${low.length}</div><div class="sub">مقاس/لون أقل من ${num(db.s.low)}</div></div>
   </div>
   ${list.length ? list.map(p => {
     const tot = totalStock(p);
@@ -1082,7 +1085,8 @@ function viewSettings() {
       </div>
       <div class="row2">
         <div class="field"><label>الشحن الافتراضي</label><input type="number" inputmode="decimal" data-s="ship" value="${num(db.s.ship)}"></div>
-        <div class="field"><label>حد التنبيه للمخزون</label><input type="number" inputmode="numeric" data-s="low" value="${num(db.s.low)}"></div>
+        <div class="field"><label>حد التنبيه للمخزون</label><input type="number" inputmode="numeric" data-s="low" value="${num(db.s.low)}">
+          <div class="hint">التنبيه يظهر لما المقاس يبقى أقل من الرقم ده. لو 1، يظهر لما المقاس يخلص.</div></div>
       </div>
       <div class="field" style="margin-bottom:0"><label>المقاسات</label>
         <input type="text" data-s="sizes" value="${esc(sizeStr)}">
