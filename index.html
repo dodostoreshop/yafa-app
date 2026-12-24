@@ -1240,6 +1240,7 @@ function loadCatalog(silent) {
     added++;
   });
   db.s.catalogDone = 1;
+  db.s.catalogV = CATALOG.v;
   save();
   if (!silent) {
     alert(added
@@ -1542,6 +1543,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 if (!db.products.length && !db.s.catalogDone) loadCatalog(true);
+else if (num(db.s.catalogV) < CATALOG.v) loadCatalog(true);
 render();
 
 </script>
