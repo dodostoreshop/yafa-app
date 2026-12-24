@@ -1209,29 +1209,33 @@ function exportMovesCSV() {
 /* ================= CATALOG (موديل H) ================= */
 /* كتالوج جاهز بيتحمّل أول مرة على جهاز جديد، أو من الإعدادات ← تحميل منتجات يافا */
 const CATALOG = {
-  v: 1,
+  v: 2,
   sizes: [41, 42, 43, 44, 45],
   openingQty: 1,
   items: [
-    { name: 'موديل H', code: 'H', color: 'بني',   price: 1100, photo: 'p-h-brown.jpg' },
-    { name: 'موديل H', code: 'H', color: 'هافان', price: 1100, photo: 'p-h-havana.jpg' },
-    { name: 'موديل H', code: 'H', color: 'أسود',  price: 1100, photo: 'p-h-black.jpg' },
-    { name: 'موديل A', code: 'A', color: 'أسود',  price: 1100, photo: 'p-a-black.jpg' },
-    { name: 'موديل A', code: 'A', color: 'جملي',  price: 1100, photo: 'p-a-tan.jpg' },
-    { name: 'موديل A', code: 'A', color: 'بني',   price: 1100, photo: 'p-a-brown.jpg' }
+    { name: 'موديل H', code: 'H', color: 'بني',   price: 1100, cost: 560, photo: 'p-h-brown.jpg' },
+    { name: 'موديل H', code: 'H', color: 'هافان', price: 1100, cost: 560, photo: 'p-h-havana.jpg' },
+    { name: 'موديل H', code: 'H', color: 'أسود',  price: 1100, cost: 560, photo: 'p-h-black.jpg' },
+    { name: 'موديل A', code: 'A', color: 'أسود',  price: 1100, cost: 590, photo: 'p-a-black.jpg' },
+    { name: 'موديل A', code: 'A', color: 'جملي',  price: 1100, cost: 590, photo: 'p-a-tan.jpg' },
+    { name: 'موديل A', code: 'A', color: 'بني',   price: 1100, cost: 590, photo: 'p-a-brown.jpg' }
   ]
 };
 function loadCatalog(silent) {
-  let added = 0, pieces = 0;
+  let added = 0, pieces = 0, costed = 0;
   CATALOG.items.forEach(it => {
-    const exists = db.products.some(p => p.code === it.code && p.color === it.color);
-    if (exists) return;
+    const exists = db.products.find(p => p.code === it.code && p.color === it.color);
+    if (exists) {
+      /* لو المنتج موجود من غير تكلفة والكتالوج بقى فيه تكلفة، نكمّلها من غير ما نلمس حاجة تانية */
+      if (!num(exists.cost) && num(it.cost)) { exists.cost = num(it.cost); costed++; }
+      return;
+    }
     const stock = {};
     CATALOG.sizes.forEach(sz => { stock[String(sz)] = CATALOG.openingQty; });
     const pid = uid();
     db.products.push({
       id: pid, name: it.name, code: it.code, color: it.color, brand: db.s.brand,
-      cost: 0, price: num(it.price), photo: it.photo,
+      cost: num(it.cost), price: num(it.price), photo: it.photo,
       sizes: CATALOG.sizes.slice(), stock: stock, active: true, created: Date.now()
     });
     CATALOG.sizes.forEach(sz => {
@@ -1249,10 +1253,10 @@ function loadCatalog(silent) {
   if (!silent) {
     alert(added
       ? 'تم تحميل ' + added + ' منتج و' + pieces + ' قطعة رصيد افتتاحي.'
-      : 'المنتجات موجودة بالفعل.');
+      : (costed ? 'تم تحديث سعر التكلفة لـ ' + costed + ' منتج.' : 'المنتجات موجودة بالفعل.'));
     render();
   }
-  return added;
+  return added + costed;
 }
 
 /* ================= DEMO ================= */
