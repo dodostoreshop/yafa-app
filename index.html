@@ -376,7 +376,8 @@ function totalStock(p) {
 function sizeList(p) { return (p && p.sizes && p.sizes.length) ? p.sizes : db.s.sizes; }
 function orderItemsTotal(o) { return o.items.reduce((a, it) => a + num(it.price) * num(it.qty), 0); }
 function orderTotal(o) { return orderItemsTotal(o) + num(o.ship); }
-function orderProfit(o) {
+/* هامش الربح الإجمالي: سعر البيع − تكلفة المنتج، قبل الشحن والإعلانات والعمولة */
+function orderMargin(o) {
   return o.items.reduce((a, it) => a + (num(it.price) - num(it.cost)) * num(it.qty), 0);
 }
 function isLive(o) { return o.status !== 'returned' && o.status !== 'cancelled'; }
@@ -839,7 +840,7 @@ function openProduct(id) {
           <b style="font-size:15px">${esc(p.name)}${p.color ? ' · ' + esc(p.color) : ''}</b><br>
           ${p.code ? 'كود: ' + esc(p.code) + '<br>' : ''}
           بيع: <b>${money(p.price)}</b> · تكلفة: ${money(p.cost)}<br>
-          مكسب القطعة: <b style="color:var(--ok)">${money(num(p.price) - num(p.cost))}</b>
+          هامش القطعة: <b style="color:var(--ok)">${money(num(p.price) - num(p.cost))}</b>
         </div>
       </div>
     </div>
@@ -975,7 +976,7 @@ function viewReports() {
   const del = inR.filter(o => o.status === 'delivered');
   const ret = inR.filter(o => o.status === 'returned');
   const sales = del.reduce((a, o) => a + orderTotal(o), 0);
-  const profit = del.reduce((a, o) => a + orderProfit(o), 0);
+  const profit = del.reduce((a, o) => a + orderMargin(o), 0);
   const pieces = del.reduce((a, o) => a + o.items.reduce((x, it) => x + num(it.qty), 0), 0);
   const avg = del.length ? sales / del.length : 0;
 
@@ -1016,10 +1017,12 @@ function viewReports() {
 
   <div class="kpis" style="margin-bottom:12px">
     <div class="kpi gold"><div class="lbl">المبيعات (متسلّم)</div><div class="val mono">${money(sales)}</div><div class="sub">${del.length} أوردر · ${pieces} قطعة</div></div>
-    <div class="kpi"><div class="lbl">الأرباح</div><div class="val mono" style="color:var(--ok)">${money(profit)}</div><div class="sub">بدون الشحن</div></div>
+    <div class="kpi"><div class="lbl">هامش الربح</div><div class="val mono" style="color:var(--ok)">${money(profit)}</div><div class="sub">قبل الشحن والإعلانات والعمولة</div></div>
     <div class="kpi"><div class="lbl">متوسط الأوردر</div><div class="val mono">${money(avg)}</div><div class="sub">شامل الشحن</div></div>
     <div class="kpi ${ret.length ? 'warn' : ''}"><div class="lbl">مرتجعات</div><div class="val mono">${ret.length}</div><div class="sub">${money(ret.reduce((a, o) => a + orderItemsTotal(o), 0))} رجعت</div></div>
   </div>
+
+  <div class="note" style="margin:-4px 0 14px">هامش الربح = سعر البيع − تكلفة المنتج، قبل الشحن والإعلانات والعمولة. مش صافي ربح.</div>
 
   <div class="sec"><div class="sec-h"><h3>المبيعات يوم بيوم</h3></div>
     <div class="card"><div class="chart">
